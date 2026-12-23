@@ -380,7 +380,7 @@ priv const ROW_RT_STR_PARTS: Row = Row { id: IntrinsicId.RtStrParts, total: fals
 priv const ROW_RT_TRAP: Row = Row { id: IntrinsicId.RtTrap, total: false, deterministic: true, result: Slot.Absent, args: [Slot.AnyView, Slot.AnyView], types: [Want.Word { bits: 8 }, Want.Index], ret: Want.Unit }
 priv const ROW_SIMD_FROM_ARRAY: Row = Row { id: IntrinsicId.SimdFromArray, total: true, deterministic: true, result: Slot.Absent, args: [Slot.AnyView], types: [Want.Array], ret: Want.Simd }
 priv const ROW_SIMD_LANE: Row = Row { id: IntrinsicId.SimdLane, total: false, deterministic: true, result: Slot.Absent, args: [Slot.AnyView, Slot.AnyView], types: [Want.Simd, Want.Index], ret: Want.Elem }
-priv const ROW_SIMD_SPLAT: Row = Row { id: IntrinsicId.SimdSplat, total: true, deterministic: true, result: Slot.Absent, args: [Slot.AnyView], types: [Want.Elem], ret: Want.Simd }
+priv const ROW_SIMD_SPLAT: Row = Row { id: IntrinsicId.SimdSplat, total: true, deterministic: true, result: Slot.Absent, args: [Slot.AnyView], types: [Want.Scalar], ret: Want.Simd }
 priv const ROW_SIMD_TO_ARRAY: Row = Row { id: IntrinsicId.SimdToArray, total: true, deterministic: true, result: Slot.Absent, args: [Slot.AnyView], types: [Want.Simd], ret: Want.Array }
 priv const ROW_SLICE_LEN: Row = Row { id: IntrinsicId.SliceLen, total: true, deterministic: true, result: Slot.Index, args: [Slot.SliceRead], transient: true, types: [Want.Slice], ret: Want.Index }
 priv const ROW_SLICE_SUB: Row = Row { id: IntrinsicId.SliceSub, total: false, deterministic: true, result: Slot.Slice, args: [Slot.Slice, Slot.Index, Slot.Index], views_first: true, types: [Want.Slice, Want.Index, Want.Index], ret: Want.Slice }
@@ -861,6 +861,13 @@ pub fn slot_binder(slot: Slot) -> blood.Binder {
         Slot.AnyMove | Slot.Elem => blood.Binder.Move
         _ => blood.Binder.View
     }
+}
+
+/// Whether an operand of this shape is a number, `bool` or vector of one, held in a register: check reads
+/// it out of any view first, since the op cannot follow a view's pointer.
+pub fn wants_scalar(want: Want) -> bool {
+    want is Want.Bool | Want.Index | Want.Word | Want.IWord | Want.Float | Want.Num | Want.Int | Want.Uint
+        | Want.Lanes | Want.Scalar | Want.Sized | Want.Atom
 }
 
 @inline

@@ -1,0 +1,47 @@
+/// Scalar intrinsics over `view` operands (#645): `a.wrapping_add(v)` with a `view u64` reads the
+/// integer through the view, as `a + v` does, instead of handing BIR the view's own register.
+namespace blood.check;
+
+priv const IVO_STD: str = """
+namespace std.num;
+pub fn wadd(a: u64, b: u64) -> u64 = @intrinsic("wrapping_add");
+pub fn wadd32(a: i32, b: i32) -> i32 = @intrinsic("wrapping_add");
+pub fn rotl(x: u64, n: u64) -> u64 = @intrinsic("rotate_left");
+pub fn pop(x: u64) -> u64 = @intrinsic("popcount");
+pub fn low(x: u64) -> u32 = @intrinsic("cast");
+pub fn splat(x: u8) -> simd<u8, 16> = @intrinsic("simd_splat");
+pub fn lane(v: simd<u8, 16>, i: u64) -> u8 = @intrinsic("simd_lane");
+"""
+
+priv const IVO_SRC: str = """
+namespace ivo;
+fn right(a: u64, v: view u64) -> u64 { std.num.wadd(a, v) }
+fn left(a: u64, v: view u64) -> u64 { std.num.wadd(v, a) }
+fn both(v: view u64) -> u64 { std.num.wadd(v, v) }
+fn nested(a: u64, v: view (view u64)) -> u64 { std.num.wadd(a, v) }
+fn signed(a: i32, v: view i32) -> i32 { std.num.wadd32(a, v) }
+fn rotate(v: view u64) -> u64 { std.num.rotl(v, v) }
+fn bits(v: view u64) -> u64 { std.num.pop(v) }
+fn narrow(v: view u64) -> u32 { std.num.low(v) }
+fn lanes(v: view u8) -> u8 { std.num.lane(std.num.splat(v), 3u64) }
+
+fn right_entry() -> u64 { let x: u64 = 7; right(18446744073709551615u64, x) }
+fn left_entry() -> u64 { let x: u64 = 7; left(1u64, x) }
+fn both_entry() -> u64 { let x: u64 = 7; both(x) }
+fn nested_entry() -> u64 { let x: u64 = 7; let y: view u64 = x; nested(1u64, y) }
+fn signed_entry() -> u64 { let x: i32 = -4i32; if signed(1i32, x) == -3i32 { 1u64 } else { 0u64 } }
+fn rotate_entry() -> u64 { let x: u64 = 7; rotate(x) }
+fn bits_entry() -> u64 { let x: u64 = 7; bits(x) }
+fn narrow_entry() -> u64 { let x: u64 = 7; if narrow(x) == 7u32 { 1u64 } else { 0u64 } }
+fn lanes_entry() -> u64 { let x: u8 = 7; if lanes(x) == 7u8 { 1u64 } else { 0u64 } }
+"""
+
+test "scalar intrinsics read their operands through a view" {
+    let cases: [(str, u64); 9] = [
+        ("right", 6u64), ("left", 8u64), ("both", 14u64), ("nested", 8u64), ("signed", 1u64),
+        ("rotate", 896u64), ("bits", 3u64), ("narrow", 1u64), ("lanes", 1u64),
+    ]
+    for (name, want) in cases {
+        assert check_k2_run([("num.blood", IVO_STD)], IVO_SRC, "ivo.${name}_entry", 200000)? == want
+    }
+}

@@ -137,9 +137,15 @@ pub fn v_intrinsic(env: Env, mut s: State, op: str, args: Vec<CArg>, type_args: 
 priv fn v_intrinsic_operands(env: Env, mut s: State, row: blood.intrinsics.IntrinsicId, args: Vec<CArg>) -> Option<Vec<VArg>> fails { blood.Unsupported } {
     let first = v_first(s, args)
     let read_place = v_reads_place(row)
+    let wants = blood.intrinsics.row_at(row).types
     let passed: Vec<CArg> = Vec.with_capacity(args.len())
     for i in 0..args.len() {
         let a = args[i]
+        if i < wants.len() && blood.intrinsics.wants_scalar(wants[i]) {
+            let t = node_ty(mut s, a.value)?
+            let read_at = v_origin(s, a.value)
+            a.value = scalar_peel_view(mut s, a.value, t, read_at)
+        }
         let by = if row is blood.intrinsics.IntrinsicId.AtomicAddr && a.access is blood.Binder.Mut { blood.Binder.Mut } else { v_held_by(row, i) }
         a.access = v_intrinsic_access(env, s, a.value, by, read_place)
         passed.push(a)
